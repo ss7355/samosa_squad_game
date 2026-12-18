@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17152b">
+<title>समोसा स्क्वाड — मोबाइल गेम</title>
+<style>
+:root{--ink:#fff8e8;--gold:#ffd166;--pink:#ff5d8f;--bg:#17152b}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;touch-action:none}
+body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 15%,#39305d 0,#17152b 60%)}
+#app{width:min(100vw,520px);height:100dvh;max-height:900px;display:flex;flex-direction:column;padding:12px;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:clamp(20px,5vw,27px);margin:0;color:var(--gold);letter-spacing:.2px}
+.sub{font-size:12px;opacity:.75}
+.stats{display:flex;gap:8px}
+.stat{background:#ffffff12;border:1px solid #ffffff20;border-radius:13px;padding:6px 10px;text-align:center;min-width:62px}
+.stat b{display:block;font-size:18px;color:var(--gold);line-height:1.1}
+.stat small{font-size:10px;opacity:.75}
+#stage{position:relative;flex:1;min-height:260px;border:2px solid #ffffff24;border-radius:22px;overflow:hidden;background:linear-gradient(#292447,#24203e 60%,#33264a);box-shadow:0 18px 50px #0005}
+canvas{display:block;width:100%;height:100%}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#100e22b8;text-align:center}
+.panel{max-width:330px;background:#282344ee;border:1px solid #ffffff30;border-radius:22px;padding:22px;box-shadow:0 12px 40px #0006}
+.panel h2{margin:0 0 8px;color:var(--gold);font-size:25px}
+.panel p{line-height:1.55;margin:8px 0 16px;font-size:14px}
+button{border:0;border-radius:999px;padding:12px 24px;font-size:16px;font-weight:800;color:#251a32;background:linear-gradient(135deg,#ffe08a,#ffb84d);box-shadow:0 5px 0 #b96d32;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b96d32}
+#hint{text-align:center;font-size:12px;opacity:.8;padding-bottom:2px}
+#toast{position:absolute;top:15px;left:50%;transform:translateX(-50%);font-weight:900;color:#fff;background:#ff5d8fdd;border-radius:99px;padding:6px 14px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><h1>🥟 समोसा स्क्वाड</h1><div class="sub">भूखे बादलों से नाश्ता बचाओ!</div></div>
+<div class="stats"><div class="stat"><b id="score">0</b><small>स्कोर</small></div><div class="stat"><b id="lives">❤️❤️❤️</b><small>जान</small></div><div class="stat"><b id="best">0</b><small>बेस्ट</small></div></div></header>
+<div id="stage"><canvas id="game"></canvas><div id="toast">+10 स्वादिष्ट!</div>
+<div id="overlay"><div class="panel"><h2>नाश्ता बचाओ! 😋</h2><p>टपकते समोसे और जलेबी पर टैप करो।<br>☁️ बादलों को मत छूना — वरना जान जाएगी!<br><b>30 सेकंड में हाई स्कोर बनाओ।</b></p><button id="start">खेल शुरू करो ▶</button></div></div>
+</div>
+<div id="hint">👆 स्क्रीन पर कहीं भी टैप करो • कंप्यूटर पर माउस से क्लिक करो</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),stage=document.getElementById('stage');
+const $=id=>document.getElementById(id);
+let w=0,h=0,items=[],particles=[],score=0,lives=3,time=30,running=false,last=0,spawn=0,raf=0,best=+(localStorage.getItem('samosaBest')||0);
+$('best').textContent=best;
+function resize(){const r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(resize).observe(stage);resize();
+const goodies=['🥟','🍩','🧁','🍬','🍟'];
+function addItem(){let bad=Math.random()<.23;items.push({x:25+Math.random()*(w-50),y:-35,size:bad?34:31,vy:110+Math.random()*90+score*1.3,emoji:bad?'☁️':goodies[Math.floor(Math.random()*goodies.length)],bad,rot:(Math.random()-.5)*.5,spin:(Math.random()-.5)*2})}
+function burst(x,y,color){for(let i=0;i<9;i++)particles.push({x,y,vx:(Math.random()-.5)*180,vy:(Math.random()-.8)*170,life:.55,color})}
+function hud(){$('score').textContent=score;$('lives').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives)}
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,550)}
+function start(){items=[];particles=[];score=0;lives=3;time=30;spawn=0;running=true;hud();$('overlay').style.display='none';last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function end(){running=false;cancelAnimationFrame(raf);if(score>best){best=score;localStorage.setItem('samosaBest',best);$('best').textContent=best}
+$('overlay').innerHTML=`<div class="panel"><h2>${score>=150?'वाह! नाश्ते के चैंपियन! 🏆':'खेल खत्म! 😄'}</h2><p>तुम्हारा स्कोर: <b style="color:#ffd166;font-size:24px">${score}</b><br>बेस्ट स्कोर: <b>${best}</b><br>${score>=150?'बादलों को भी भूखा छोड़ दिया!':'एक और राउंड खेलकर रिकॉर्ड तोड़ो!'}</p><button id="again">फिर से खेलो ↻</button></div>`;
+$('overlay').style.display='flex';$('again').addEventListener('click',start)}
+function hit(x,y){if(!running)return;let found=-1;for(let i=items.length-1;i>=0;i--){let a=items[i];if(Math.hypot(x-a.x,y-a.y)<a.size+18){found=i;break}}
+if(found<0)return;let a=items.splice(found,1)[0];if(a.bad){lives--;hud();burst(a.x,a.y,'#a7c7ff');toast('अरे! बादल था ☁️');if(lives<=0)end()}else{score+=10;hud();burst(a.x,a.y,'#ffd166');toast('+10 स्वादिष्ट!')}}
+stage.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect();hit(e.clientX-r.left,e.clientY-r.top)});
+function drawBackground(){ctx.clearRect(0,0,w,h);ctx.fillStyle='#ffffff08';for(let i=0;i<12;i++){let x=(i*83+performance.now()*.012)%w,y=(i*127)%h;ctx.beginPath();ctx.arc(x,y,1.5,0,7);ctx.fill()}}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.04);last=now;time-=dt;if(time<=0){time=0;end();return}
+spawn-=dt;if(spawn<=0){addItem();spawn=Math.max(.28,.75-score*.002)}
+drawBackground();
+for(let i=items.length-1;i>=0;i--){let a=items[i];a.y+=a.vy*dt;a.rot+=a.spin*dt;ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);ctx.font=`${a.size}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor=a.bad?'#8bbcff':'#ffbd4a';ctx.shadowBlur=13;ctx.fillText(a.emoji,0,0);ctx.restore();if(a.y>h+40){items.splice(i,1);if(!a.bad){lives--;hud();if(lives<=0){end();return}}}}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=250*dt;ctx.globalAlpha=Math.max(0,p.life*1.8);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();ctx.globalAlpha=1;if(p.life<=0)particles.splice(i,1)}
+ctx.fillStyle='#fff';ctx.font='bold 17px system-ui';ctx.textAlign='right';ctx.fillText(Math.ceil(time)+'s',w-15,28);
+raf=requestAnimationFrame(loop)}
+$('start').addEventListener('click',start);
+})();
+</script>
+</body>
+</html>
