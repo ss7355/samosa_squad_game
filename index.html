@@ -5,116 +5,90 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Samosa Squad Game</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{background:linear-gradient(180deg,#ff9a3d,#ffd23f);height:100vh;overflow:hidden;text-align:center}
-h1{color:#fff;text-shadow:2px 2px #c0392b;padding:8px;font-size:27px}
-#hud{display:flex;justify-content:space-around;color:#fff;font-weight:bold;font-size:16px;text-shadow:1px 1px #000}
-#timerWrap{height:12px;background:rgba(0,0,0,.3);margin:8px;border-radius:10px;overflow:hidden}
-#timer{height:100%;width:100%;background:#fff}
-#game{position:relative;height:56vh;margin:10px;background:rgba(255,255,255,.25);border:4px solid #fff;border-radius:20px;overflow:hidden}
-.item{position:absolute;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:52px;cursor:pointer;box-shadow:0 6px 12px rgba(0,0,0,.35);border:4px solid #fff;animation:pop .15s}
-.food{background:radial-gradient(circle,#fff 55%,#ffb347 56%)}
-.cloud{background:radial-gradient(circle,#d6eaff 55%,#5dade2 56%)}
-.bomb{background:radial-gradient(circle,#666 55%,#111 56%)}
-.golden{background:radial-gradient(circle,#fff9c4 40%,#ffd700 65%,#ff8f00);border-color:#fff176;animation:glow .4s infinite alternate}
-@keyframes pop{from{transform:scale(.5)}to{transform:scale(1)}}
-@keyframes glow{from{transform:scale(1);box-shadow:0 0 10px gold}to{transform:scale(1.12);box-shadow:0 0 30px gold}}
-button{background:#c0392b;color:#fff;border:none;padding:13px 24px;font-size:19px;border-radius:30px;font-weight:bold;cursor:pointer;margin:4px}
-#shareBtn{background:#25D366;display:none}
-#msg{color:#fff;font-weight:bold;font-size:19px;text-shadow:1px 1px #000;min-height:26px}
-#nameInput{padding:11px;font-size:17px;border-radius:25px;border:3px solid #fff;text-align:center;width:220px;outline:none}
+body{font-family:Arial,sans-serif;text-align:center;background:#fff3d6;margin:0;padding:10px;overflow:hidden}
+h1{color:#d35400;margin:5px}
+#info{font-size:18px;font-weight:bold}
+#game{position:relative;width:95vw;height:55vh;background:#ffe0b2;border:3px solid #d35400;border-radius:15px;margin:10px auto;overflow:hidden}
+.item{position:absolute;font-size:55px;cursor:pointer;user-select:none}
+input{font-size:17px;padding:9px;border-radius:8px;border:2px solid #d35400;width:65%}
+button{font-size:17px;padding:10px 18px;border:0;border-radius:10px;background:#d35400;color:white;margin:6px}
+#share{background:#25D366}
 </style>
 </head>
 <body>
-<h1>🥟 Samosa Squad 🥟</h1>
-<div id="hud"><div>Score: <span id="score">0</span></div><div>Level: <span id="level">1</span></div><div>❤️ <span id="life">3</span></div><div>Best: <span id="best">0</span></div></div>
-<div id="timerWrap"><div id="timer"></div></div>
-<div id="msg">Naam likho aur shuru karo!</div>
+<h1>🥟 Samosa Squad Game</h1>
+<div id="info">Score: <span id="score">0</span> | Best: <span id="best">0</span><br>
+Time: <span id="time">30</span>s | Level: <span id="level">1</span> | ❤️ <span id="life">3</span></div>
 <div id="game"></div>
-<input id="nameInput" placeholder="✏️ Apna naam likho">
+<input id="nameInput" placeholder="✍️ Apna naam likho">
 <br>
-<button id="startBtn">▶ खेल शुरू करो</button>
-<button id="shareBtn">📤 Doston ko bhejo</button>
+<button onclick="startGame()">▶️ Start Game</button>
+<button id="share" onclick="shareScore()">📤 Send to friends</button>
+<p>🥟 = +10 &nbsp; ⭐🥟 Golden = +50 aur +3 second<br>💣 Bomb = 1 life gaya &nbsp; 🌶️ Mirchi = -20 point</p>
 
 <script>
-let score=0,life=3,level=1,best=+localStorage.getItem('best')||0,playing=false,timeLeft,spawnLoop;
-const foods=['🥟','🍟','🍬','🧁','🍩','🍔','🍕'];
-const game=document.getElementById('game'),msg=document.getElementById('msg');
-const scoreEl=document.getElementById('score'),lifeEl=document.getElementById('life'),bestEl=document.getElementById('best'),levelEl=document.getElementById('level');
-const nameInput=document.getElementById('nameInput');
-nameInput.value=localStorage.getItem('playerName')||'';
-bestEl.textContent=best;
+let score=0,time=30,level=1,life=3,playing=false,timer,spawnTimer;
+let best=localStorage.getItem('samosaBest')||0;
+document.getElementById('best').innerText=best;
+const game=document.getElementById('game');
 let audio;
-function sound(type){
-  if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)();
-  let o=audio.createOscillator(),g=audio.createGain();
-  o.connect(g);g.connect(audio.destination);
-  if(type=='pop'){o.frequency.setValueAtTime(600,audio.currentTime);o.frequency.exponentialRampToValueAtTime(1200,audio.currentTime+.1);}
-  if(type=='bad'||type=='bomb'){o.type='sawtooth';o.frequency.setValueAtTime(250,audio.currentTime);o.frequency.exponentialRampToValueAtTime(40,audio.currentTime+.4);}
-  if(type=='gold'){o.frequency.setValueAtTime(900,audio.currentTime);o.frequency.setValueAtTime(1400,audio.currentTime+.12);}
-  if(type=='level'){o.frequency.setValueAtTime(500,audio.currentTime);o.frequency.setValueAtTime(1000,audio.currentTime+.15);}
-  g.gain.setValueAtTime(.25,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.4);
-  o.start();o.stop(audio.currentTime+.4);
+
+function sound(freq,dur){
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    let o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=freq;o.connect(g);g.connect(audio.destination);
+    g.gain.value=0.15;o.start();o.stop(audio.currentTime+dur);
+  }catch(e){}
 }
-function update(){scoreEl.textContent=score;lifeEl.textContent=life;bestEl.textContent=best;levelEl.textContent=level;}
+function update(){
+  document.getElementById('score').innerText=score;
+  document.getElementById('time').innerText=time;
+  document.getElementById('level').innerText=level;
+  document.getElementById('life').innerText=life;
+  document.getElementById('best').innerText=best;
+}
 function spawn(){
   if(!playing)return;
-  let r=Math.random(),div=document.createElement('div');
-  let type=r<0.08?'golden':r<0.15?'bomb':r<0.40?'cloud':'food';
-  div.className='item '+type;
-  div.textContent=type=='cloud'?'☁️':type=='bomb'?'💣':type=='golden'?'⭐🥟':foods[Math.floor(Math.random()*foods.length)];
-  if(type=='golden')div.style.fontSize='36px';
-  div.style.left=Math.random()*(game.clientWidth-95)+'px';
-  div.style.top=Math.random()*(game.clientHeight-95)+'px';
-  div.onclick=()=>{
+  let r=Math.random(),type='🥟',cls='normal';
+  if(r<0.10){type='💣';cls='bomb';}
+  else if(r<0.20){type='🌶️';cls='mirchi';}
+  else if(r<0.30){type='⭐';cls='golden';}
+  let el=document.createElement('div');
+  el.className='item';el.innerText=type;
+  el.style.left=Math.random()*(game.clientWidth-70)+'px';
+  el.style.top=Math.random()*(game.clientHeight-70)+'px';
+  el.onclick=function(){
     if(!playing)return;
-    if(type=='bomb'){sound('bomb');msg.textContent='💥 BOOM! Bomb tap kar diya!';div.remove();endGame();return;}
-    if(type=='cloud'){life--;sound('bad');msg.textContent='💥 Badal! -1 Life';}
-    else if(type=='golden'){score+=50;sound('gold');msg.textContent='⭐ GOLDEN! +50';}
-    else{score+=10;sound('pop');msg.textContent='+10 😋';}
-    div.remove();
-    let newLevel=Math.floor(score/100)+1;
-    if(newLevel>level){level=newLevel;sound('level');msg.textContent='🚀 LEVEL '+level+'! Game tez ho gaya!';}
-    update();
-    if(life<=0)endGame();
+    if(cls=='normal'){score+=10;sound(700,0.1);}
+    if(cls=='golden'){score+=50;time+=3;sound(1200,0.25);setTimeout(()=>sound(1500,0.25),120);}
+    if(cls=='mirchi'){score=Math.max(0,score-20);sound(300,0.3);}
+    if(cls=='bomb'){life--;sound(120,0.5);if(life<=0){update();endGame();}}
+    level=Math.floor(score/100)+1;
+    el.remove();update();
   };
-  game.appendChild(div);
-  setTimeout(()=>div.remove(),Math.max(650,1300-level*120));
-  spawnLoop=setTimeout(spawn,Math.max(320,650-level*60));
+  game.appendChild(el);
+  setTimeout(()=>el.remove(),Math.max(650,1400-level*120));
+}
+function startGame(){
+  score=0;time=30;level=1;life=3;playing=true;game.innerHTML='';update();sound(500,0.15);
+  clearInterval(timer);clearInterval(spawnTimer);
+  timer=setInterval(()=>{time--;update();if(time<=0)endGame();},1000);
+  spawnTimer=setInterval(spawn,750);spawn();
 }
 function endGame(){
-  playing=false;clearTimeout(spawnLoop);
-  if(score>best){best=score;localStorage.setItem('best',best);}
-  update();
-  let name=nameInput.value.trim()||'Player';
-  msg.textContent='🏁 '+name+' ka Score: '+score+' | Level '+level;
-  document.getElementById('startBtn').style.display='inline-block';
-  document.getElementById('startBtn').textContent='🔄 फिर खेलो';
-  document.getElementById('shareBtn').style.display='inline-block';
-  nameInput.style.display='inline-block';
-  game.innerHTML='';
+  playing=false;clearInterval(timer);clearInterval(spawnTimer);game.innerHTML='';
+  if(score>best){best=score;localStorage.setItem('samosaBest',best);}
+  update();sound(400,0.4);
+  let name=document.getElementById('nameInput').value||'Player';
+  alert('Game Over '+name+'! Score: '+score+' Level: '+level);
 }
-document.getElementById('startBtn').onclick=()=>{
-  let name=nameInput.value.trim();
-  if(name)localStorage.setItem('playerName',name);
-  score=0;life=3;level=1;playing=true;timeLeft=30;update();game.innerHTML='';
-  document.getElementById('startBtn').style.display='none';
-  document.getElementById('shareBtn').style.display='none';
-  nameInput.style.display='none';
-  msg.textContent='💣 Bomb se bachna! ⭐ Golden dhoondho!';
-  sound('pop');spawn();
-  let t=setInterval(()=>{
-    if(!playing){clearInterval(t);return;}
-    timeLeft-=.1;document.getElementById('timer').style.width=(timeLeft/30*100)+'%';
-    if(timeLeft<=0){clearInterval(t);endGame();}
-  },100);
-};
-document.getElementById('shareBtn').onclick=async()=>{
-  let name=nameInput.value.trim()||'Player';
-  let text=`🥟 ${name} ne Samosa Squad mein ${score} score banaya (Level ${level})! Kya tum record tod sakte ho? Khelo: https://ss7355.github.io/samosa_squad_game/`;
-  if(navigator.share){try{await navigator.share({text})}catch(e){}}
-  else window.open('https://wa.me/?text='+encodeURIComponent(text));
-};
+function shareScore(){
+  let name=document.getElementById('nameInput').value||'Player';
+  let text=name+' ne Samosa Squad mein '+score+' score banaya! Level '+level+' 🏆 Mera Best '+best+' hai, tod ke dikhao: https://ss7355.github.io/samosa_squad_game/';
+  window.open('https://wa.me/?text='+encodeURIComponent(text));
+}
+update();
 </script>
 </body>
 </html>
