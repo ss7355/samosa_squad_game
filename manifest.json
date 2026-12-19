@@ -1,0 +1,23 @@
+{
+  "name": "Samosa Squad Game",
+  "short_name": "Samosa Squad",
+  "start_url": "/samosa_squad_game/",
+  "scope": "/samosa_squad_game/",
+  "display": "standalone",
+  "background_color": "#fff3d6",
+  "theme_color": "#d35400",
+  "icons": [
+    {
+      "src": "https://emojicdn.elk.sh/%F0%9F%A5%9F?style=google&size=192",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://emojicdn.elk.sh/%F0%9F%A5%9F?style=google&size=512",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
